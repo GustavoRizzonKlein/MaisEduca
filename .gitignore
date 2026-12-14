@@ -42,3 +42,9 @@ example
 # generated native folders
 /ios
 /android
+
+# Vercel
+.vercel
+
+.vercel
+.env*

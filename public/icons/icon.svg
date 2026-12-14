@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs><clipPath id="c"><rect width="1024" height="1024" rx="348"/></clipPath></defs>
+  <g clip-path="url(#c)">
+    <rect width="1024" height="1024" fill="#D9EFF8"/>
+    <circle cx="931.84" cy="92.15999999999997" r="230.4" fill="#FBE7A6" opacity="0.8"/>
+    <text x="512" y="512" dy="0.35em" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+      font-weight="800" font-size="512" fill="#2C6E96">M</text>
+  </g>
+</svg>

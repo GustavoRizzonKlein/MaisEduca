@@ -1,4 +1,5 @@
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
@@ -23,6 +24,9 @@ export default function RootLayout() {
         <NotificationsProvider>
           <AgendaProvider>
             <StatusBar style="dark" />
+            <Head>
+              <title>MaisEduca</title>
+            </Head>
             <AnimatedSplashOverlay />
             <AuthorizedStack />
           </AgendaProvider>
