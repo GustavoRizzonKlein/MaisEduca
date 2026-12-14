@@ -23,7 +23,11 @@ export type Permission =
   | 'responsaveis:manage'
   | 'responsaveis:associate'
   | 'turmas:manage'
-  | 'alunos:manage';
+  | 'alunos:manage'
+  | 'frequencia:registrar'
+  | 'ocorrencias:registrar'
+  | 'comunicados:enviar'
+  | 'relatorios:view';
 
 const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   direcao: [
@@ -39,9 +43,22 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'responsaveis:associate',
     'turmas:manage',
     'alunos:manage',
+    'frequencia:registrar',
+    'ocorrencias:registrar',
+    'comunicados:enviar',
+    'relatorios:view',
   ],
-  professor: ['access:professor', 'agenda:view', 'agenda:edit', 'acompanhamento:view'],
-  apoio: ['access:professor', 'agenda:view', 'agenda:edit', 'acompanhamento:view'],
+  professor: [
+    'access:professor',
+    'agenda:view',
+    'agenda:edit',
+    'acompanhamento:view',
+    'frequencia:registrar',
+    'ocorrencias:registrar',
+    'comunicados:enviar',
+    'relatorios:view',
+  ],
+  apoio: ['access:professor', 'agenda:view', 'agenda:edit', 'acompanhamento:view', 'ocorrencias:registrar', 'comunicados:enviar'],
   responsavel: ['access:responsavel', 'agenda:view', 'acompanhamento:view'],
 };
 

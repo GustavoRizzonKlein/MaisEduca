@@ -16,7 +16,7 @@ import {
 import { Spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 import { listAlunosByTurma, listTurmas } from '@/services/school-service';
-import { canAccessProfessorArea } from '@/types/auth';
+import { can, canAccessProfessorArea } from '@/types/auth';
 import type { Aluno, Turma } from '@/types/school';
 
 export default function ProfessorTurmaStudentsScreen() {
@@ -69,7 +69,12 @@ export default function ProfessorTurmaStudentsScreen() {
           title={turma?.nome ?? 'Turma'}
           subtitle={loading ? 'Carregando...' : `${alunos.length} ${alunos.length === 1 ? 'aluno' : 'alunos'}`}
           showBack
-          backFallback="/professor/turmas">
+          backFallback="/professor/turmas"
+          action={
+            turmaId && can(user.role, 'frequencia:registrar')
+              ? { icon: 'attendance', accessibilityLabel: 'Fazer chamada', onPress: () => router.push(`/chamada/${turmaId}` as Href) }
+              : undefined
+          }>
           {alunos.length > 0 ? <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar aluno..." /> : null}
         </PageHeader>
       }>

@@ -27,7 +27,36 @@ key. Authorization roles come from server-managed `auth.users.app_metadata.role`
 the migration also updates existing `professor_apoio` role values to `apoio`.
 Only the `manage-users` Edge Function should use the service-role key.
 
-The current agenda is held in the app's in-memory `AgendaProvider`; there is no
+The current agenda is still held in the app's in-memory `AgendaProvider`; there is no
 agenda table to protect with RLS yet. Keep its data non-sensitive until agenda
 records are persisted in Supabase, then add row-level policies for those tables
 before enabling remote writes.
+
+## Chamada, notificações, comunicados, ocorrências e relatórios
+
+Migration `20261213120000_chamada_notificacoes_comunicados_ocorrencias.sql` adds:
+
+| Área | Tabelas / RPCs |
+|---|---|
+| Chamada (frequência) | `chamadas`, `chamada_registros`, RPC `salvar_chamada` |
+| Notificações | `notificacoes`, `push_tokens`, `notificacao_preferencias` |
+| Comunicados | `comunicados`, `comunicado_leituras`, RPCs `moderar_comunicado`, `comunicado_resumo_leitura` |
+| Ocorrências | `ocorrencias` (triggers avisam o responsável) |
+| Relatórios | RPC `relatorio_frequencia(inicio, fim)` (security invoker, respeita RLS) |
+
+`salvar_chamada` grava a chamada de forma atômica e, para cada **nova** falta,
+cria uma linha em `notificacoes` para o responsável. Comunicados aprovados e
+ocorrências fazem o mesmo. As preferências do usuário são respeitadas.
+
+### Envio de push
+
+1. Deploy: `supabase functions deploy send-push --no-verify-jwt`
+2. Secret: `supabase secrets set PUSH_WEBHOOK_SECRET=<valor aleatório>`
+3. No painel: Database → Webhooks → novo webhook em `INSERT` de
+   `public.notificacoes`, tipo Supabase Edge Function `send-push`, com o header
+   `x-webhook-secret: <mesmo valor>`.
+
+O app registra o token Expo Push do aparelho após o login. Push requer um
+development build (não funciona no Expo Go para Android) e um `projectId` do
+EAS (`eas init`). Sem push, as notificações continuam visíveis na tela
+**Notificações** do app.

@@ -6,6 +6,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Palette } from '@/constants/theme';
 import { AgendaProvider } from '@/contexts/agenda-context';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import { NotificationsProvider } from '@/contexts/notifications-context';
 import { hasAnyRole } from '@/types/auth';
 
 SplashScreen.preventAutoHideAsync();
@@ -19,11 +20,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <AuthProvider>
-        <AgendaProvider>
-          <StatusBar style="dark" />
-          <AnimatedSplashOverlay />
-          <AuthorizedStack />
-        </AgendaProvider>
+        <NotificationsProvider>
+          <AgendaProvider>
+            <StatusBar style="dark" />
+            <AnimatedSplashOverlay />
+            <AuthorizedStack />
+          </AgendaProvider>
+        </NotificationsProvider>
       </AuthProvider>
     </ThemeProvider>
   );
@@ -53,6 +56,9 @@ function AuthorizedStack() {
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="alunos/[alunoId]" />
+        <Stack.Screen name="chamada/[turmaId]" />
+        <Stack.Screen name="notificacoes" />
+        <Stack.Screen name="relatorios" />
       </Stack.Protected>
       <Stack.Protected guard={isDirecao}>
         <Stack.Screen name="direcao/usuarios" />

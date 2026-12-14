@@ -8,12 +8,14 @@ import { sortAgendaItems } from '@/components/agenda/agenda-config';
 import { DaySummaryCard, ShortcutGrid, type Shortcut, type SummaryMetric } from '@/components/home/home-widgets';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, EmptyState, ErrorState, LoadingState, Screen, SectionHeader } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
 import { useAgenda } from '@/contexts/agenda-context';
 import { useAuth } from '@/contexts/auth-context';
+import { useNotifications } from '@/contexts/notifications-context';
+import { AppIcon } from '@/components/app-icon';
+import { Palette, Spacing } from '@/constants/theme';
 import { useStudents } from '@/hooks/use-students';
 import { getWeekDays, greetingForNow, todayKey } from '@/lib/dates';
-import { canAccessProfessorArea, canManageTurmas, canManageUsers, roleLabel } from '@/types/auth';
+import { can, canAccessProfessorArea, canManageTurmas, canManageUsers, roleLabel } from '@/types/auth';
 
 const roleIntro = {
   direcao: 'Acompanhe a escola e mantenha os cadastros em dia.',
@@ -25,6 +27,7 @@ const roleIntro = {
 export default function InicioScreen() {
   const { user } = useAuth();
   const { items } = useAgenda();
+  const { naoLidas } = useNotifications();
   const { students, turmas, loading, error, reload } = useStudents();
 
   const studentById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
@@ -76,6 +79,9 @@ export default function InicioScreen() {
   } else {
     shortcuts.push({ label: 'Comunicação', description: 'Mensagens e comunicados', icon: 'megaphone', tone: 'peach', onPress: () => router.navigate('/comunicacao') });
   }
+  if (can(role, 'relatorios:view')) {
+    shortcuts.push({ label: 'Relatórios', description: 'Frequência e desempenho', icon: 'chart', tone: 'blue', onPress: () => router.push('/relatorios' as Href) });
+  }
   if (isResponsavel) {
     shortcuts.push({ label: 'Perfil', description: 'Seus dados e senha', icon: 'profile', tone: 'yellow', onPress: () => router.navigate('/perfil') });
   }
@@ -88,6 +94,18 @@ export default function InicioScreen() {
           <ThemedText type="display">Olá, {firstName}! 👋</ThemedText>
           <ThemedText themeColor="textSecondary">{greetingForNow()}! {roleIntro[role]}</ThemedText>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={naoLidas > 0 ? `Notificações, ${naoLidas} não lidas` : 'Notificações'}
+          onPress={() => router.push('/notificacoes' as Href)}
+          style={styles.bell}>
+          <AppIcon name="bell" color={Palette.blueInk} size={22} />
+          {naoLidas > 0 ? (
+            <View style={styles.bellBadge}>
+              <ThemedText type="caption" style={styles.bellBadgeText}>{naoLidas > 9 ? '9+' : naoLidas}</ThemedText>
+            </View>
+          ) : null}
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Abrir meu perfil" onPress={() => router.navigate('/perfil')}>
           <Avatar name={user.nome} />
         </Pressable>
@@ -151,4 +169,7 @@ const styles = StyleSheet.create({
   greetingCopy: { flex: 1, gap: Spacing.one },
   section: { gap: Spacing.three },
   list: { gap: Spacing.three },
+  bell: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.borderSoft },
+  bellBadge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: Palette.errorInk, alignItems: 'center', justifyContent: 'center' },
+  bellBadgeText: { color: Palette.white, fontSize: 10, lineHeight: 12 },
 });

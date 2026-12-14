@@ -159,6 +159,11 @@ export default function DirecaoTurmaAlunosScreen() {
           subtitle={loading ? 'Carregando...' : `${alunos.length} ${alunos.length === 1 ? 'aluno' : 'alunos'}`}
           showBack
           backFallback="/direcao/turmas"
+          action={
+            turmaId
+              ? { icon: 'attendance', accessibilityLabel: 'Fazer chamada', onPress: () => router.push(`/chamada/${turmaId}` as Href) }
+              : undefined
+          }
         />
       }
       overlay={!loading && !loadError ? (

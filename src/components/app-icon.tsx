@@ -50,6 +50,10 @@ export const Icons = {
   more: { ios: 'ellipsis.circle', android: 'more_horiz', web: 'more_horiz' },
   sparkles: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
   key: { ios: 'key', android: 'key', web: 'key' },
+  chart: { ios: 'chart.bar', android: 'bar_chart', web: 'bar_chart' },
+  share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+  warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
+  send: { ios: 'paperplane', android: 'send', web: 'send' },
 } as const satisfies Record<string, AppIconName>;
 
 export type IconKey = keyof typeof Icons;

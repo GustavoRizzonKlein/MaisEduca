@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AgendaPanel } from '@/components/agenda/agenda-panel';
+import { OcorrenciasPanel } from '@/components/aluno/ocorrencias-panel';
+import { PresencaPanel } from '@/components/aluno/presenca-panel';
 import { ThemedText } from '@/components/themed-text';
 import {
   Avatar,
   Badge,
-  EmptyState,
   ErrorState,
   LoadingState,
   PageHeader,
@@ -122,29 +123,13 @@ export default function AlunoDetailScreen() {
         options={[
           { value: 'agenda', label: 'Agenda' },
           { value: 'presenca', label: 'Presença' },
-          { value: 'registros', label: 'Registros' },
+          { value: 'registros', label: 'Ocorrências' },
         ]}
       />
 
       {section === 'agenda' ? <AgendaPanel alunoId={student.id} context={student.turmaNome} /> : null}
-      {section === 'presenca' ? (
-        <EmptyState
-          icon="attendance"
-          tone="green"
-          badge="Em breve"
-          title="Presença ainda não disponível"
-          description="O registro de presença e os avisos de ausência ainda não foram implementados no sistema."
-        />
-      ) : null}
-      {section === 'registros' ? (
-        <EmptyState
-          icon="notes"
-          tone="yellow"
-          badge="Em breve"
-          title="Registros ainda não disponíveis"
-          description="As observações de acompanhamento (avanços, dificuldades e atividades) ainda não são salvas no sistema."
-        />
-      ) : null}
+      {section === 'presenca' ? <PresencaPanel alunoId={student.id} /> : null}
+      {section === 'registros' ? <OcorrenciasPanel alunoId={student.id} /> : null}
     </Screen>
   );
 }
