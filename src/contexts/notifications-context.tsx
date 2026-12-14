@@ -6,7 +6,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState, Platform } from 'react-native';
 
 import { useAuth } from '@/contexts/auth-context';
-import { listNotificacoes, marcarNotificacoesLidas, removePushToken, savePushToken } from '@/services/records-service';
+import { cancelarWebPush, limparBadge, obterWebPush, onServiceWorkerMessage } from '@/lib/web-push';
+import {
+  listNotificacoes,
+  marcarNotificacoesLidas,
+  removePushToken,
+  removeWebPushSubscription,
+  savePushToken,
+  saveWebPushSubscription,
+} from '@/services/records-service';
 import type { Notificacao } from '@/types/records';
 
 /**
@@ -14,6 +22,8 @@ import type { Notificacao } from '@/types/records';
  * - Registra o token Expo Push do aparelho em `push_tokens` após o login.
  * - Mantém a caixa de notificações in-app (tabela `notificacoes`), que funciona
  *   também na web e quando o usuário nega a permissão de push.
+ * - Na web (PWA) usa Web Push: Android direto no navegador; iOS 16.4+ só com o
+ *   app adicionado à Tela de Início. Ver src/lib/web-push.ts.
  * - Tocar num push abre a tela relacionada.
  */
 
@@ -33,7 +43,13 @@ type NotificationsContextValue = {
   naoLidas: number;
   loading: boolean;
   error: string | null;
-  pushStatus: 'ativo' | 'negado' | 'indisponivel' | 'pendente';
+  /**
+   * - ativo: push funcionando neste aparelho/navegador.
+   * - perguntar: (web) permissão ainda não pedida; precisa de um toque no botão.
+   * - instalar: (iPhone/iPad) precisa adicionar o app à Tela de Início.
+   * - negado: usuário bloqueou; na web só dá para liberar nas configurações do navegador.
+   */
+  pushStatus: 'ativo' | 'negado' | 'indisponivel' | 'pendente' | 'perguntar' | 'instalar';
   reload: () => Promise<void>;
   marcarLidas: (ids?: string[]) => Promise<void>;
   ativarPush: () => Promise<void>;
@@ -76,6 +92,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [pushStatus, setPushStatus] = useState<NotificationsContextValue['pushStatus']>('pendente');
   const tokenRef = useRef<string | null>(null);
+  const webEndpointRef = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
     if (!user) return;
@@ -93,6 +110,17 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const registrar = useCallback(
     async (pedirPermissao: boolean) => {
       try {
+        if (Platform.OS === 'web') {
+          const web = await obterWebPush(pedirPermissao);
+          if (web.status !== 'ativo') {
+            setPushStatus(web.status);
+            return;
+          }
+          await saveWebPushSubscription(web.subscription);
+          webEndpointRef.current = web.subscription.endpoint;
+          setPushStatus('ativo');
+          return;
+        }
         const result = await obterPushToken(pedirPermissao);
         if (result === 'negado' || result === 'indisponivel') {
           setPushStatus(result);
@@ -113,13 +141,22 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (!user) {
       const token = tokenRef.current;
       tokenRef.current = null;
+      const webEndpoint = webEndpointRef.current;
+      webEndpointRef.current = null;
       setNotificacoes([]);
       setPushStatus('pendente');
       if (token) void removePushToken(token).catch(() => undefined);
+      if (webEndpoint) {
+        // Cancelar no navegador invalida o endpoint; o send-push apaga a linha no próximo envio (410).
+        void removeWebPushSubscription(webEndpoint).catch(() => undefined);
+        void cancelarWebPush().catch(() => undefined);
+      }
       return;
     }
     void reload();
-    void registrar(true);
+    // Na web só pede permissão a partir de um toque (exigência do iOS); aqui apenas
+    // reaproveita uma permissão já concedida.
+    void registrar(Platform.OS !== 'web');
   }, [user, reload, registrar]);
 
   // Atualiza ao voltar para o app e quando chega um push em primeiro plano.
@@ -128,7 +165,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void reload();
     });
-    if (Platform.OS === 'web') return () => appState.remove();
+    if (Platform.OS === 'web') {
+      const offMessage = onServiceWorkerMessage((type) => {
+        if (type === 'PUSH_RECEIVED') void reload();
+        if (type === 'PUSH_RESUBSCRIBE') void registrar(false);
+      });
+      return () => {
+        appState.remove();
+        offMessage();
+      };
+    }
     const received = Notifications.addNotificationReceivedListener(() => void reload());
     const response = Notifications.addNotificationResponseReceivedListener((event) => {
       const content = event.notification.request.content;
@@ -140,7 +186,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       received.remove();
       response.remove();
     };
-  }, [user, reload]);
+  }, [user, reload, registrar]);
 
   const value = useMemo<NotificationsContextValue>(
     () => ({
@@ -153,9 +199,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       marcarLidas: async (ids) => {
         await marcarNotificacoesLidas(ids);
         const now = new Date().toISOString();
-        setNotificacoes((current) =>
-          current.map((n) => (!n.lida_em && (!ids || ids.includes(n.id)) ? { ...n, lida_em: now } : n)),
-        );
+        setNotificacoes((current) => {
+          const next = current.map((n) => (!n.lida_em && (!ids || ids.includes(n.id)) ? { ...n, lida_em: now } : n));
+          if (Platform.OS === 'web' && next.every((n) => n.lida_em)) limparBadge();
+          return next;
+        });
       },
       ativarPush: () => registrar(true),
     }),

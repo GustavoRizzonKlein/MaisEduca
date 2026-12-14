@@ -60,3 +60,26 @@ O app registra o token Expo Push do aparelho após o login. Push requer um
 development build (não funciona no Expo Go para Android) e um `projectId` do
 EAS (`eas init`). Sem push, as notificações continuam visíveis na tela
 **Notificações** do app.
+
+### Push na web (PWA) — Android e iPhone
+
+Migration `20261214120000_web_push_subscriptions.sql` cria
+`web_push_subscriptions` e a RPC `registrar_web_push`. A mesma `send-push`
+envia para o app nativo (Expo) e para os navegadores (Web Push).
+
+1. Gere as chaves VAPID uma vez: `npx web-push generate-vapid-keys`
+2. Secrets da função:
+   `supabase secrets set VAPID_PUBLIC_KEY=<pública> VAPID_PRIVATE_KEY=<privada> VAPID_SUBJECT=mailto:<email da escola>`
+3. Redeploy: `supabase functions deploy send-push --no-verify-jwt`
+4. Vercel (e `.env` local): `EXPO_PUBLIC_VAPID_PUBLIC_KEY=<pública>` e novo deploy.
+
+Como o usuário ativa:
+
+- **Android** (Chrome/Edge/Firefox/Samsung): abrir o site, ir em
+  **Notificações** → "Ativar notificações". Funciona também instalado como app.
+- **iPhone/iPad** (iOS 16.4+): no Safari, Compartilhar → "Adicionar à Tela de
+  Início", abrir pelo ícone, ir em **Notificações** → "Ativar notificações".
+  Na aba do Safari o iOS não permite push; a tela mostra essas instruções.
+
+Só funciona em HTTPS (produção na Vercel). Em `expo start` o service worker não é
+registrado, então o push web não é testável em desenvolvimento.

@@ -88,6 +88,20 @@ export async function removePushToken(token: string): Promise<void> {
   await getSupabase().from('push_tokens').delete().eq('token', token);
 }
 
+export async function saveWebPushSubscription(subscription: PushSubscriptionJSON & { endpoint: string }): Promise<void> {
+  const { error } = await getSupabase().rpc('registrar_web_push', {
+    p_endpoint: subscription.endpoint,
+    p_p256dh: subscription.keys?.p256dh,
+    p_auth: subscription.keys?.auth,
+    p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+  });
+  throwIfError(error, 'Não foi possível registrar este navegador para notificações.');
+}
+
+export async function removeWebPushSubscription(endpoint: string): Promise<void> {
+  await getSupabase().from('web_push_subscriptions').delete().eq('endpoint', endpoint);
+}
+
 export async function listNotificacoes(): Promise<Notificacao[]> {
   const { data, error } = await getSupabase()
     .from('notificacoes')

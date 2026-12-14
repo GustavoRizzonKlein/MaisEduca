@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -19,6 +19,7 @@ import {
 import { IconContainer } from '@/components/ui';
 import { Palette, Spacing } from '@/constants/theme';
 import { routeForNotificacao, useNotifications } from '@/contexts/notifications-context';
+import { isIOS } from '@/lib/web-push';
 import { getPreferencias, savePreferencias } from '@/services/records-service';
 import type { NotificacaoPreferencias, NotificacaoTipo } from '@/types/records';
 import type { IconKey } from '@/components/app-icon';
@@ -38,6 +39,58 @@ const PREF_LABELS: { key: keyof NotificacaoPreferencias; label: string; descript
 
 function formatDateTime(value: string) {
   return new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+type PushStatus = ReturnType<typeof useNotifications>['pushStatus'];
+
+function PushBanner({ status, onAtivar }: { status: PushStatus; onAtivar: () => Promise<void> }) {
+  const isWeb = Platform.OS === 'web';
+  const [ativando, setAtivando] = useState(false);
+
+  async function ativar() {
+    setAtivando(true);
+    try {
+      await onAtivar();
+    } finally {
+      setAtivando(false);
+    }
+  }
+
+  let message: string | null = null;
+  let canActivate = false;
+  if (status === 'perguntar') {
+    message = 'Receba avisos de faltas, comunicados e ocorrências no seu celular, mesmo com o app fechado.';
+    canActivate = true;
+  } else if (status === 'instalar') {
+    message =
+      'Para receber notificações no iPhone/iPad: toque em Compartilhar (□↑) no Safari, escolha "Adicionar à Tela de Início" e abra o MaisEduca pelo novo ícone.';
+  } else if (status === 'negado' && isWeb) {
+    message = isIOS()
+      ? 'As notificações estão bloqueadas. Libere em Ajustes > Notificações > MaisEduca. Você continuará vendo os avisos aqui no app.'
+      : 'As notificações estão bloqueadas neste navegador. Toque no cadeado ao lado do endereço > Permissões > Notificações > Permitir. Você continuará vendo os avisos aqui no app.';
+  } else if (status === 'negado') {
+    message = 'As notificações no celular estão desativadas. Você continuará vendo os avisos aqui no app.';
+    canActivate = true;
+  }
+  if (!message) return null;
+
+  return (
+    <Card style={styles.pushCard}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {message}
+      </ThemedText>
+      {canActivate ? (
+        <Button
+          title="Ativar notificações"
+          size="small"
+          variant="secondary"
+          icon="bell"
+          loading={ativando}
+          onPress={() => void ativar()}
+        />
+      ) : null}
+    </Card>
+  );
 }
 
 export default function NotificacoesScreen() {
@@ -77,14 +130,7 @@ export default function NotificacoesScreen() {
           action={naoLidas > 0 ? { icon: 'check', accessibilityLabel: 'Marcar todas como lidas', onPress: () => void marcarLidas() } : undefined}
         />
       }>
-      {pushStatus === 'negado' ? (
-        <Card style={styles.pushCard}>
-          <ThemedText type="small" themeColor="textSecondary">
-            As notificações no celular estão desativadas. Você continuará vendo os avisos aqui no app.
-          </ThemedText>
-          <Button title="Ativar notificações" size="small" variant="secondary" icon="bell" onPress={() => void ativarPush()} />
-        </Card>
-      ) : null}
+      <PushBanner status={pushStatus} onAtivar={ativarPush} />
 
       {loading && notificacoes.length === 0 ? (
         <LoadingState rows={4} label="Carregando notificações" />
