@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 import { useAuth } from '@/contexts/auth-context';
 import { cancelarWebPush, limparBadge, obterWebPush, onServiceWorkerMessage } from '@/lib/web-push';
@@ -53,6 +53,9 @@ type NotificationsContextValue = {
   reload: () => Promise<void>;
   marcarLidas: (ids?: string[]) => Promise<void>;
   ativarPush: () => Promise<void>;
+  /** Modal de ativação da tela inicial: aparece uma vez por login enquanto o push não está ativo. */
+  promptDispensado: boolean;
+  dispensarPrompt: () => void;
 };
 
 const NotificationsContext = createContext<NotificationsContextValue | undefined>(undefined);
@@ -63,7 +66,9 @@ export function routeForNotificacao(dados: Record<string, unknown> | undefined, 
   return null;
 }
 
-async function obterPushToken(pedirPermissao: boolean): Promise<string | 'negado' | 'indisponivel'> {
+async function obterPushToken(
+  pedirPermissao: boolean,
+): Promise<string | 'negado' | 'indisponivel' | 'perguntar'> {
   if (Platform.OS === 'web' || !Device.isDevice) return 'indisponivel';
 
   if (Platform.OS === 'android') {
@@ -73,8 +78,14 @@ async function obterPushToken(pedirPermissao: boolean): Promise<string | 'negado
     });
   }
 
-  let { status } = await Notifications.getPermissionsAsync();
-  if (status !== 'granted' && pedirPermissao) {
+  let { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') {
+    if (!pedirPermissao) return canAskAgain ? 'perguntar' : 'negado';
+    if (!canAskAgain) {
+      // O sistema não mostra mais o pedido (recusado antes): abre as configurações do app.
+      await Linking.openSettings();
+      return 'negado';
+    }
     ({ status } = await Notifications.requestPermissionsAsync());
   }
   if (status !== 'granted') return 'negado';
@@ -93,6 +104,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [pushStatus, setPushStatus] = useState<NotificationsContextValue['pushStatus']>('pendente');
   const tokenRef = useRef<string | null>(null);
   const webEndpointRef = useRef<string | null>(null);
+  const [promptDispensado, setPromptDispensado] = useState(false);
 
   const reload = useCallback(async () => {
     if (!user) return;
@@ -122,7 +134,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           return;
         }
         const result = await obterPushToken(pedirPermissao);
-        if (result === 'negado' || result === 'indisponivel') {
+        if (result === 'negado' || result === 'indisponivel' || result === 'perguntar') {
           setPushStatus(result);
           return;
         }
@@ -145,6 +157,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       webEndpointRef.current = null;
       setNotificacoes([]);
       setPushStatus('pendente');
+      setPromptDispensado(false);
       if (token) void removePushToken(token).catch(() => undefined);
       if (webEndpoint) {
         // Cancelar no navegador invalida o endpoint; o send-push apaga a linha no próximo envio (410).
@@ -154,16 +167,21 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return;
     }
     void reload();
-    // Na web só pede permissão a partir de um toque (exigência do iOS); aqui apenas
-    // reaproveita uma permissão já concedida.
-    void registrar(Platform.OS !== 'web');
+    // Não pede permissão sozinho: o pedido sai do modal da tela inicial (toque do
+    // usuário, exigido no iOS web e recomendado no Android). Aqui só reaproveita uma
+    // permissão já concedida e descobre o estado atual.
+    void registrar(false);
   }, [user, reload, registrar]);
 
   // Atualiza ao voltar para o app e quando chega um push em primeiro plano.
   useEffect(() => {
     if (!user) return;
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void reload();
+      if (state === 'active') {
+        void reload();
+        // Volta das configurações do sistema: atualiza o estado da permissão.
+        void registrar(false);
+      }
     });
     if (Platform.OS === 'web') {
       const offMessage = onServiceWorkerMessage((type) => {
@@ -206,8 +224,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         });
       },
       ativarPush: () => registrar(true),
+      promptDispensado,
+      dispensarPrompt: () => setPromptDispensado(true),
     }),
-    [notificacoes, loading, error, pushStatus, reload, registrar],
+    [notificacoes, loading, error, pushStatus, reload, registrar, promptDispensado],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

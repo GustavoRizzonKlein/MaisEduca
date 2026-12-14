@@ -5,6 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { AgendaItemCard } from '@/components/agenda/agenda-item-card';
 import { sortAgendaItems } from '@/components/agenda/agenda-config';
+import { NotificationPrompt } from '@/components/notifications/notification-prompt';
 import { DaySummaryCard, ShortcutGrid, type Shortcut, type SummaryMetric } from '@/components/home/home-widgets';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar, EmptyState, ErrorState, LoadingState, Screen, SectionHeader } from '@/components/ui';
@@ -88,6 +89,7 @@ export default function InicioScreen() {
 
   return (
     <Screen onRefresh={reload} refreshing={loading && students.length > 0}>
+      <NotificationPrompt />
       <Animated.View entering={FadeInDown.duration(360)} style={styles.greeting}>
         <View style={styles.greetingCopy}>
           <ThemedText type="small" themeColor="textMuted">{roleLabel(role)}</ThemedText>
