@@ -51,3 +51,6 @@ example
 
 # Supabase CLI
 supabase/.temp/
+
+# Firebase (vem do EAS como variável de arquivo)
+google-services.json

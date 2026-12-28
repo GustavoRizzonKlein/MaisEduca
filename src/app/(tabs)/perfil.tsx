@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import {
@@ -13,9 +14,10 @@ import {
   Notice,
   PageHeader,
   Screen,
-  StatusBadge,
 } from '@/components/ui';
-import { Palette, Spacing } from '@/constants/theme';
+import { LEGAL } from '@/constants/legal';
+import { Palette, Spacing, type Tone } from '@/constants/theme';
+import type { IconKey } from '@/components/app-icon';
 import { useAuth } from '@/contexts/auth-context';
 import { roleLabel } from '@/types/auth';
 
@@ -26,6 +28,7 @@ export default function PerfilScreen() {
   const [expanded, setExpanded] = useState<Expanded>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
 
@@ -51,6 +54,22 @@ export default function PerfilScreen() {
     await logout();
     setBusy(false);
     setConfirmLogout(false);
+  }
+
+  async function handleDeleteRequest() {
+    if (!user) return;
+    setConfirmDelete(false);
+    const subject = 'Excluir conta MaisEduca';
+    const body = `Solicito a exclusão da minha conta no MaisEduca.\n\nNome: ${user.nome}\nE-mail da conta: ${user.email}\nPerfil: ${roleLabel(user.role)}`;
+    const url = `mailto:${LEGAL.contatoEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setFeedback({
+        tone: 'error',
+        message: `Não foi possível abrir o e-mail. Envie o pedido para ${LEGAL.contatoEmail} ou procure a direção da escola.`,
+      });
+    }
   }
 
   const toggle = (value: Exclude<Expanded, null>) => setExpanded((current) => (current === value ? null : value));
@@ -84,8 +103,8 @@ export default function PerfilScreen() {
           icon="bell"
           tone="yellow"
           title="Notificações"
-          trailing={<StatusBadge status="em-breve" />}
-          disabled
+          subtitle="Avisos e preferências"
+          onPress={() => router.push('/notificacoes' as Href)}
         />
         <Divider />
         <MenuRow icon="help" tone="green" title="Ajuda" onPress={() => toggle('ajuda')} />
@@ -97,6 +116,18 @@ export default function PerfilScreen() {
             </ThemedText>
           </View>
         ) : null}
+      </Card>
+
+      <Card padded={false} style={styles.menu}>
+        <MenuRow icon="shield" tone="blue" title="Política de privacidade" onPress={() => router.push('/privacidade' as Href)} />
+        <Divider />
+        <MenuRow
+          icon="trash"
+          tone="pink"
+          title="Excluir minha conta"
+          subtitle="Envia o pedido à equipe MaisEduca"
+          onPress={() => setConfirmDelete(true)}
+        />
       </Card>
 
       <Card padded={false} style={styles.menu}>
@@ -123,6 +154,14 @@ export default function PerfilScreen() {
         onCancel={() => setConfirmReset(false)}
       />
       <ConfirmDialog
+        visible={confirmDelete}
+        title="Excluir sua conta?"
+        message="Vamos abrir seu e-mail com o pedido de exclusão já preenchido. Depois de confirmado, sua conta e seus dados de acesso são apagados em até 15 dias."
+        confirmLabel="Pedir exclusão"
+        onConfirm={() => void handleDeleteRequest()}
+        onCancel={() => setConfirmDelete(false)}
+      />
+      <ConfirmDialog
         visible={confirmLogout}
         icon="logout"
         title="Sair da conta?"
@@ -145,8 +184,8 @@ function MenuRow({
   disabled,
   onPress,
 }: {
-  icon: 'student' | 'lock' | 'bell' | 'help';
-  tone: 'blue' | 'purple' | 'yellow' | 'green';
+  icon: IconKey;
+  tone: Tone;
   title: string;
   subtitle?: string;
   trailing?: ReactNode;

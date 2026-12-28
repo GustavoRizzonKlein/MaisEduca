@@ -48,6 +48,9 @@ function AuthorizedStack() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.background } }}>
       <Stack.Screen name="index" />
+      {/* Páginas públicas exigidas pela Google Play (abrem com ou sem login). */}
+      <Stack.Screen name="privacidade" />
+      <Stack.Screen name="excluir-conta" />
       <Stack.Protected guard={isSignedOut}>
         <Stack.Screen name="login" />
         <Stack.Screen name="cadastro" />
