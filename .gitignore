@@ -54,3 +54,7 @@ supabase/.temp/
 
 # Firebase (vem do EAS como variável de arquivo)
 google-services.json
+
+# Editor / AI assistant local config
+.claude/
+.cursor/
