@@ -1,56 +1,91 @@
-# Welcome to your Expo app 👋
+# 📱 MaisEduca
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+School management app that connects the school office, teachers and families in one place.
 
-## Get started
+**[Live demo →](https://maiseduca-gamma.vercel.app)**
 
-1. Install dependencies
+## Who uses it
+
+Each account has one role, and the app shows only what that role is allowed to see and do:
+
+| Role | What they do |
+|---|---|
+| **Principal** (`direcao`) | Manages users, classes and students, and links each student to a parent or guardian |
+| **Teacher** (`professor`) | Takes attendance, records the children's activities and talks to families |
+| **Support teacher** (`apoio`) | Follows the specific students assigned to them |
+| **Parent / guardian** (`responsavel`) | Follows their children's day, receives announcements and notifications |
+
+## Features
+
+- **Attendance** per class, with a record for each student
+- **Activity schedule** for the children's week
+- **Announcements** with read tracking, and **incident reports** for each student
+- **Push notifications** on Android, iOS and the web (PWA), with per-user preferences
+- **Reports** for the school office
+- **Authentication** with password recovery; public sign-up is blocked, so the school creates every account
+- **Privacy policy** and **account deletion** pages, as required by the app stores
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| App | React Native · Expo · Expo Router |
+| Language | TypeScript |
+| Back-end | Supabase (Auth, PostgreSQL, Edge Functions) |
+| Notifications | Expo Notifications · Web Push (VAPID) |
+| Web hosting | Vercel |
+| Builds | EAS Build |
+
+## Security
+
+Access control is enforced in the database, not only in the app:
+
+- The user's role lives in `app_metadata`, which only the server can change.
+- PostgreSQL **Row Level Security** policies limit every table to the rows each role may see.
+- Creating and managing accounts goes through the `manage-users` **Edge Function**,
+  the only place that uses the service-role key.
+- Database constraints guarantee every student always has a responsible adult linked.
+
+See [`supabase/README.md`](supabase/README.md) for details.
+
+## Project structure
+
+```
+src/app/           Screens (file-based routing with Expo Router)
+  (tabs)/          Home, schedule, students, messages and profile
+  direcao/         Principal: users and classes
+  professor/       Teacher: classes
+  chamada/         Attendance
+supabase/
+  migrations/      Database schema and access rules
+  functions/       Edge Functions: manage-users, send-push
+docs/              Guides, e.g. publishing to Google Play
+```
+
+## Running locally
+
+Requirements: Node.js 22 or later and a Supabase project.
+
+1. Install the dependencies:
 
    ```bash
    npm install
    ```
 
-2. Start the app
+2. Copy `.env.example` to `.env` and fill in your Supabase URL, publishable key and public VAPID key.
+
+3. Apply the migrations in `supabase/migrations` and deploy the Edge Functions:
+
+   ```bash
+   supabase db push
+   supabase functions deploy manage-users
+   supabase functions deploy send-push
+   ```
+
+4. Start the app:
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+   Press `w` to open it in the browser, or scan the QR code with **Expo Go**.
